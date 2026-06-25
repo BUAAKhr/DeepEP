@@ -31,8 +31,23 @@ Latest large-M gap:
 - 128 tokens/rank: `small_m_no_auto`
 - 256 / 512 / 1024: `current_auto`
 - 2048 / 4096 / 8192: `deepep` fallback
+- `large_m_grouped_epw16`: explicit structural large-M fused candidate when DeepEP fallback is unavailable
+- `large_m_grouped` / `large_m_grouped_dense`: replay-only EPW32 large-M probes, kept outside the default ladder
 
 That policy is encoded in `h100_megamoe_route_policy.py`.
+
+## Large-M Sweep Entry
+
+Use `benchmarks/h100-megamoe/run_large_m_route_sweep.sh` to rerun the decision lane:
+
+```bash
+DEEPGEMM_ROOT=/path/to/DeepGEMM_pr352 \
+bash benchmarks/h100-megamoe/run_large_m_route_sweep.sh
+```
+
+The script runs 2048 / 4096 / 8192 tokens/rank, route-to-route correctness,
+DeepEP baseline, and event-normal timings for `current_auto`,
+`large_m_grouped_epw16`, `large_m_grouped`, and `large_m_grouped_dense`.
 
 ## Benchmark Plan
 
@@ -44,6 +59,11 @@ That policy is encoded in `h100_megamoe_route_policy.py`.
    - grouped-GEMM-like large-M math loop
    - PR357-style K1/K2/K3 split with explicit readiness/ownership
    - Green Context as a separate experimental branch
+6. The retained fused large-M route is an EPW sweep, not a default route:
+   - `large_m_grouped_epw16`: intermediate L1 expert wave width
+   - `large_m_grouped`: all-local-expert L1 wave replay
+   - `large_m_grouped_dense`: all-local-expert replay with denser dispatch threads
+7. Do not route large-M back to `current_auto` by default.
 
 ## Re-benchmark Trigger
 
@@ -53,5 +73,6 @@ Re-run the large-M lane only when a candidate changes one of:
 - dispatch pull cost
 - combine barrier cost
 - large-M route selection
+- large-M L1 experts-per-wave selection
 
 Cheap local knobs are considered closed.

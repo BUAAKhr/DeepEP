@@ -9,6 +9,7 @@ route decision that can steer benchmark harnesses and serving glue:
 - small / medium GLM5 shapes stay on fused Mega routes
 - large-M GLM5 shapes fall back to DeepEP
 - explicit overrides remain available for replaying experiments
+- large_m_grouped_epw16 remains available as the structural fused large-M candidate
 
 The current default reflects the latest local evidence:
 
@@ -103,6 +104,9 @@ def select_h100_glm5_route(
     - ``small_m_no_auto``: the retained small-M fused candidate
     - ``current_auto``: the current fused split-L1/L2 default
     - ``deepep``: host-level DeepEP + grouped GEMM fallback
+    - ``large_m_grouped_epw16``: explicit structural large-M fused candidate
+    - ``large_m_grouped`` / ``large_m_grouped_dense``: replay routes for the
+      all-local-expert large-M probes
 
     Explicit overrides are still accepted so benchmark runners can replay the
     rejected candidates without changing the default policy.
@@ -117,6 +121,17 @@ def select_h100_glm5_route(
     )
     bucket = bucket_expected_tokens_per_expert(value)
 
+    is_large_glm5 = (
+        tokens_per_rank >= GLM5_LARGE_M_THRESHOLD
+        and is_glm5_fp8_shape(
+            hidden=hidden,
+            intermediate_hidden=intermediate_hidden,
+            num_experts=num_experts,
+            num_local_experts=num_local_experts,
+            topk=topk,
+        )
+    )
+
     if override and override not in ("auto", ""):
         if override in ("deepep", "deep_ep"):
             if allow_deepep:
@@ -126,6 +141,14 @@ def select_h100_glm5_route(
                     expected_tokens_per_expert=value,
                     bucket=bucket,
                     reason="explicit DG_SM90_MOE_HOST_ROUTE override",
+                )
+            if is_large_glm5:
+                return MegaMoeRouteDecision(
+                    route="large_m_grouped_epw16",
+                    mega_route="large_m_grouped_epw16",
+                    expected_tokens_per_expert=value,
+                    bucket=bucket,
+                    reason="explicit DeepEP override ignored because allow_deepep=False; using structural large-M EPW16 candidate",
                 )
             return MegaMoeRouteDecision(
                 route="current_auto",
@@ -139,6 +162,9 @@ def select_h100_glm5_route(
             "current_auto": "current_auto",
             "small_m_no_auto": "small_m_no_auto",
             "pr352_like_no_auto": "small_m_no_auto",
+            "large_m_grouped": "large_m_grouped",
+            "large_m_grouped_epw16": "large_m_grouped_epw16",
+            "large_m_grouped_dense": "large_m_grouped_dense",
             "bn128": "bn128",
             "bm128_bn256": "bm128_bn256",
             "single_kernel": "single_kernel",
@@ -195,6 +221,15 @@ def select_h100_glm5_route(
             reason="GLM5 route sweep: DeepEP won large-M buckets",
         )
 
+    if is_large_glm5:
+        return MegaMoeRouteDecision(
+            route="large_m_grouped_epw16",
+            mega_route="large_m_grouped_epw16",
+            expected_tokens_per_expert=value,
+            bucket=bucket,
+            reason="GLM5 route sweep: structural large-M EPW16 candidate retained when DeepEP fallback is unavailable",
+        )
+
     return MegaMoeRouteDecision(
         route="current_auto",
         mega_route="current_auto",
@@ -202,4 +237,3 @@ def select_h100_glm5_route(
         bucket=bucket,
         reason="large-M DeepEP route unavailable; falling back to best fused Mega route",
     )
-

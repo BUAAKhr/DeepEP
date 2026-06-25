@@ -4,8 +4,15 @@
 #include <deep_ep/common/compiled.cuh>
 
 #include "jit/api.hpp"
-#include "elastic/buffer.hpp"
 #include "legacy/buffer.hpp"
+
+#ifndef EP_ENABLE_ELASTIC
+#define EP_ENABLE_ELASTIC 0
+#endif
+
+#if EP_ENABLE_ELASTIC
+#include "elastic/buffer.hpp"
+#endif
 
 #ifndef TORCH_EXTENSION_NAME
 #define TORCH_EXTENSION_NAME _C
@@ -34,6 +41,10 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     // Register legacy buffer APIs
     deep_ep::legacy::register_apis(m);
 
+    // Register elastic buffer (DeepEP V2) APIs when the build targets a NCCL
+    // version that still exposes the legacy gin request type.
+#if EP_ENABLE_ELASTIC
     // Register elastic buffer (DeepEP V2) APIs
     deep_ep::elastic::register_apis(m);
+#endif
 }

@@ -85,8 +85,14 @@ init_jit()
 
 
 # Import APIs after initialization
+import deep_ep._C as _C
+
 from .buffers.legacy import Buffer
-from .buffers.elastic import ElasticBuffer, EPHandle
+
+# ElasticBuffer is optional: only export it when the extension was built with
+# the matching NCCL GIN request API.
+if hasattr(_C, "ElasticBuffer"):
+    from .buffers.elastic import ElasticBuffer, EPHandle
 # noinspection PyUnresolvedReferences
 from .utils.event import EventOverlap, EventHandle
 from .utils.envs import get_physical_domain_size, get_logical_domain_size

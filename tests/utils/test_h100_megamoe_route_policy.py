@@ -39,8 +39,8 @@ def test_glm5_route_policy_override_and_fallback():
     policy = _load_route_policy_module()
 
     decision = policy.select_h100_glm5_route(tokens_per_rank=8192, allow_deepep=False)
-    assert decision.route == "current_auto"
-    assert decision.mega_route == "current_auto"
+    assert decision.route == "large_m_grouped_epw16"
+    assert decision.mega_route == "large_m_grouped_epw16"
     assert not decision.uses_deepep
 
     decision = policy.select_h100_glm5_route(tokens_per_rank=512, override="deepep")
@@ -50,6 +50,14 @@ def test_glm5_route_policy_override_and_fallback():
     decision = policy.select_h100_glm5_route(tokens_per_rank=512, override="deepep", allow_deepep=False)
     assert decision.route == "current_auto"
     assert decision.mega_route == "current_auto"
+
+    decision = policy.select_h100_glm5_route(tokens_per_rank=4096, override="deepep", allow_deepep=False)
+    assert decision.route == "large_m_grouped_epw16"
+    assert decision.mega_route == "large_m_grouped_epw16"
+
+    decision = policy.select_h100_glm5_route(tokens_per_rank=4096, override="large_m_grouped_dense")
+    assert decision.route == "large_m_grouped_dense"
+    assert decision.mega_route == "large_m_grouped_dense"
 
 
 def test_non_glm5_shape_defaults_to_current_auto():

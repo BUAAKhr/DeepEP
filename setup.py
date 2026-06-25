@@ -39,6 +39,20 @@ def _find_versioned_so(base_dir, prefix):
     raise ModuleNotFoundError(f'{prefix}.so not found under {lib_dir}')
 
 
+def _has_nccl_gin_request_type(base_dir):
+    """Detect whether the installed NCCL headers still expose ncclGinRequest_t."""
+    include_dir = Path(base_dir) / 'include'
+    for path in include_dir.rglob('*'):
+        if path.suffix not in {'.h', '.hpp', '.cuh'}:
+            continue
+        try:
+            if 'ncclGinRequest_t' in path.read_text(errors='ignore'):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def get_nvshmem_host_lib_name(base_dir):
     return _find_versioned_so(base_dir, 'libnvshmem_host')
 
@@ -93,6 +107,8 @@ if __name__ == '__main__':
     # TODO: make NVSHMEM and legacy optional
     nvshmem_root_dir = find_pkgs.find_nvshmem_root()
     nccl_root_dir = find_pkgs.find_nccl_root()
+    enable_elastic_env = os.getenv('EP_ENABLE_ELASTIC')
+    enable_elastic = _has_nccl_gin_request_type(nccl_root_dir) if enable_elastic_env is None else int(enable_elastic_env) != 0
 
     # `128,2417` is used to suppress warnings of `fmt`
     cxx_flags = ['-O3', '-Wno-deprecated-declarations', '-Wno-unused-variable', '-Wno-sign-compare', '-Wno-reorder', '-Wno-attributes']
@@ -120,11 +136,19 @@ if __name__ == '__main__':
     # ``libnccl.so.2`` only, so resolve the real name dynamically.
     sources.extend(['csrc/kernels/backend/nccl.cu'])
     include_dirs.extend([f'{nccl_root_dir}/include'])
+    library_dirs.extend([f'{nccl_root_dir}/lib'])
     nccl_lib = get_nccl_lib_name(nccl_root_dir)
     extra_link_args.extend([f'-l:{nccl_lib}', f'-Wl,-rpath,{nccl_root_dir}/lib'])
 
     # CUDA driver sources
     sources.extend(['csrc/kernels/backend/cuda_driver.cu'])
+
+    if enable_elastic:
+        cxx_flags.append('-DEP_ENABLE_ELASTIC=1')
+        nvcc_flags.append('-DEP_ENABLE_ELASTIC=1')
+    else:
+        cxx_flags.append('-DEP_ENABLE_ELASTIC=0')
+        nvcc_flags.append('-DEP_ENABLE_ELASTIC=0')
 
     # TODO: remove these
     if int(os.getenv('DISABLE_SM90_FEATURES', 0)):

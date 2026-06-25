@@ -22,6 +22,9 @@ This is a record of attempts that were useful to try, but did not become the def
 | split SFA TMA | regression | 2048 about 1862 us |
 | more dispatch warps | rejected | 4 warps about 1886 us; 8 warps hit a register-budget assert |
 | single kernel route | regression | 2048 about 1820 us |
+| large_m_grouped | replay-only EPW32 structure candidate | do not fold into current_auto; use only for large-M structural experiments |
+| large_m_grouped_epw16 | retained structural candidate | intermediate L1 expert-wave width; benchmark before using as a fused fallback |
+| large_m_grouped_dense | replay-only dense-dispatch variant | only compare after route-to-route correctness passes |
 
 ## Green Context Experiments
 
@@ -40,5 +43,5 @@ This is a record of attempts that were useful to try, but did not become the def
 | 256 | current_auto | 570.0 | 1025.0 | current_auto |
 | 512 | current_auto | 599.0 | 815.0 | current_auto |
 | 2048 | current_auto | 1738.0 | 1588.0 | deepep |
+| 4096 | current_auto | 3177.0 | 2851.0 | deepep |
 | 8192 | current_auto | 5870.0 | 5296.0 | deepep |
-
